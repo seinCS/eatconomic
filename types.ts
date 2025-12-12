@@ -8,6 +8,8 @@ export interface UserPreferences {
   dislikedFoods: string[];
   spicinessLevel: number; // 1: Mild, 2: Medium, 3: Hot
   cookingSkill: string; // 'Beginner', 'Intermediate', 'Advanced'
+  weeklyBudget?: number; // 주간 식비 예산 (원)
+  monthlyBudget?: number; // 월간 식비 예산 (원)
 }
 
 export interface Recipe {
@@ -85,6 +87,7 @@ export interface User {
   email: string;
   nickname: string;
   avatarUrl: string;
+  plan?: 'free' | 'premium'; // 구독 플랜
   preferences?: UserPreferences;
 }
 

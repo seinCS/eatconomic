@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../App';
 import { generateShoppingList } from '../services/recipeService';
-import { CheckCircle, Circle, ShoppingCart, ExternalLink } from 'lucide-react';
+import { CheckCircle, Circle, ShoppingCart } from 'lucide-react';
 import { Recipe } from '../types';
+import { getAffiliateOffers, pickBestOffer } from '../services/affiliatesService';
 
 const ListPage: React.FC = () => {
-  const { plannedRecipes, fridge, shoppingListChecks, toggleShoppingItem } = useApp();
+  const { plannedRecipes, fridge, shoppingListChecks, toggleShoppingItem, isPremium } = useApp();
   const [items, setItems] = useState<{name: string, count: number, category: 'staple' | 'daily'}[]>([]);
 
   useEffect(() => {
@@ -16,9 +17,8 @@ const ListPage: React.FC = () => {
 
   const completedCount = items.filter(i => shoppingListChecks[i.name]).length;
 
-  const handleBuyClick = (e: React.MouseEvent, itemName: string) => {
+  const handleBuyClick = (e: React.MouseEvent, url: string) => {
       e.stopPropagation(); // Prevent toggling the checkbox
-      const url = `https://www.coupang.com/np/search?q=${encodeURIComponent(itemName)}`;
       window.open(url, '_blank');
   };
 
@@ -33,6 +33,10 @@ const ListPage: React.FC = () => {
             냉장고에 없는 재료만 추렸어요.
         </p>
       </header>
+
+      <div className="bg-blue-50 border border-blue-100 text-blue-700 text-sm rounded-lg p-3 mb-4">
+        💡 브랜드 제휴 최적가를 안내해요. 프리미엄 사용자는 플랫폼별 가격 비교가 가능합니다.
+      </div>
 
       {/* 주간 구매 (Staples) */}
       {items.filter(i => i.category === 'staple').length > 0 && (
@@ -50,6 +54,8 @@ const ListPage: React.FC = () => {
           <div className="divide-y divide-gray-100">
             {items.filter(i => i.category === 'staple').map((item, idx) => {
               const isChecked = !!shoppingListChecks[item.name];
+              const offers = getAffiliateOffers(item.name);
+              const bestOffer = pickBestOffer(offers);
               return (
                 <div 
                   key={`staple-${item.name}`} 
@@ -66,6 +72,11 @@ const ListPage: React.FC = () => {
                       <span className={`font-medium ${isChecked ? 'text-gray-400 line-through' : 'text-gray-800'}`}>
                         {item.name}
                       </span>
+                      {bestOffer && (
+                        <span className="ml-2 text-[10px] font-semibold text-blue-600">
+                          {bestOffer.price.toLocaleString()}원
+                        </span>
+                      )}
                       {item.count > 1 && (
                         <span className="ml-2 text-[10px] font-bold bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded-full">
                           x{item.count}
@@ -74,13 +85,31 @@ const ListPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <button 
-                    onClick={(e) => handleBuyClick(e, item.name)}
-                    className="p-2 text-gray-400 hover:text-orange-500 hover:bg-orange-50 rounded-full transition-colors flex items-center"
-                    title="쿠팡에서 최저가 검색"
-                  >
-                    <ShoppingCart size={16} />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {isPremium && offers.length > 0 && (
+                      <div className="flex gap-1">
+                        {offers.slice(0, 3).map((offer) => (
+                          <button
+                            key={`${item.name}-${offer.platform}`}
+                            onClick={(e) => handleBuyClick(e, offer.url)}
+                            className="px-2 py-1 text-[10px] rounded-full border text-gray-700 hover:border-orange-500 hover:text-orange-600"
+                            title={`${offer.platform} | ${offer.price.toLocaleString()}원`}
+                          >
+                            {offer.platform.toUpperCase()}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {bestOffer && (
+                      <button 
+                        onClick={(e) => handleBuyClick(e, bestOffer.url)}
+                        className="p-2 text-gray-400 hover:text-orange-500 hover:bg-orange-50 rounded-full transition-colors flex items-center"
+                        title="브랜드 제휴 가성비 구매"
+                      >
+                        <ShoppingCart size={16} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -109,6 +138,8 @@ const ListPage: React.FC = () => {
             <div className="divide-y divide-gray-100">
               {items.filter(i => i.category === 'daily').map((item, idx) => {
                 const isChecked = !!shoppingListChecks[item.name];
+                const offers = getAffiliateOffers(item.name);
+                const bestOffer = pickBestOffer(offers);
                 return (
                   <div 
                     key={`daily-${item.name}`} 
@@ -125,6 +156,11 @@ const ListPage: React.FC = () => {
                         <span className={`font-medium ${isChecked ? 'text-gray-400 line-through' : 'text-gray-800'}`}>
                           {item.name}
                         </span>
+                        {bestOffer && (
+                          <span className="ml-2 text-[10px] font-semibold text-blue-600">
+                            {bestOffer.price.toLocaleString()}원
+                          </span>
+                        )}
                         {item.count > 1 && (
                           <span className="ml-2 text-[10px] font-bold bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded-full">
                             x{item.count}
@@ -133,13 +169,31 @@ const ListPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <button 
-                      onClick={(e) => handleBuyClick(e, item.name)}
-                      className="p-2 text-gray-400 hover:text-orange-500 hover:bg-orange-50 rounded-full transition-colors flex items-center"
-                      title="쿠팡에서 최저가 검색"
-                    >
-                      <ShoppingCart size={16} />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {isPremium && offers.length > 0 && (
+                        <div className="flex gap-1">
+                          {offers.slice(0, 3).map((offer) => (
+                            <button
+                              key={`${item.name}-${offer.platform}`}
+                              onClick={(e) => handleBuyClick(e, offer.url)}
+                              className="px-2 py-1 text-[10px] rounded-full border text-gray-700 hover:border-orange-500 hover:text-orange-600"
+                              title={`${offer.platform} | ${offer.price.toLocaleString()}원`}
+                            >
+                              {offer.platform.toUpperCase()}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {bestOffer && (
+                        <button 
+                          onClick={(e) => handleBuyClick(e, bestOffer.url)}
+                          className="p-2 text-gray-400 hover:text-orange-500 hover:bg-orange-50 rounded-full transition-colors flex items-center"
+                          title="브랜드 제휴 가성비 구매"
+                        >
+                          <ShoppingCart size={16} />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}

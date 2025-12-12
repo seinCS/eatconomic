@@ -53,6 +53,7 @@ interface AppContextType {
   toggleMealFinished: (dateKey: string, mealType: 'lunch' | 'dinner') => Promise<void>;
   getMealFinished: (dateKey: string, mealType: 'lunch' | 'dinner') => Promise<boolean>;
   resetSession: () => void;
+  isPremium: boolean; // 구독 플랜 여부
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -141,6 +142,7 @@ const App: React.FC = () => {
   const [shoppingListChecks, setShoppingListChecks] = useState<Record<string, boolean>>({});
   const [todayMealFinished, setTodayMealFinished] = useState(false);
   const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
+  const isPremium = user?.plan === 'premium';
 
   // --- Check Authentication on Mount ---
   useEffect(() => {
@@ -502,7 +504,8 @@ const App: React.FC = () => {
       shoppingListChecks, toggleShoppingItem,
       todayMealFinished, toggleTodayMealFinished,
       toggleMealFinished, getMealFinished,
-      resetSession
+      resetSession,
+      isPremium
     }}>
       <ErrorBoundary>
         <HashRouter>

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useApp } from '../App';
 import { DAYS } from '../constants';
 import { getSharedIngredients, getAlternativeRecipes, getAllRecipes } from '../services/recipeService';
+import { calculateWeeklyPlanCost } from '../services/priceService';
 import { Clock, Link as LinkIcon, Info, Repeat, CheckCircle, TrendingUp, Flame, Leaf, Check, X, ShoppingCart } from 'lucide-react';
 import { Recipe, WeeklyPlan, DailyPlan } from '../types';
 import { useNavigate } from 'react-router-dom';
@@ -19,7 +20,7 @@ interface SlotData {
 }
 
 const PlanPage: React.FC = () => {
-  const { plannedRecipes, updatePlan, dislikedRecipes, fridge } = useApp();
+  const { plannedRecipes, updatePlan, dislikedRecipes, fridge, preferences } = useApp();
   const navigate = useNavigate();
   const [selectedSlot, setSelectedSlot] = useState<SlotData | null>(null);
   
@@ -33,7 +34,14 @@ const PlanPage: React.FC = () => {
 
   // --- Real-time Dashboard Logic ---
   const dashboardStats = useMemo(() => {
-    if (!plannedRecipes) return { savings: 0, avgCalories: 0, chainCount: 0 };
+    if (!plannedRecipes) return { savings: 0, avgCalories: 0, chainCount: 0, totalCost: 0, budgetStatus: null };
+    
+    // 실제 비용 계산
+    const weeklyCost = calculateWeeklyPlanCost(
+      plannedRecipes,
+      fridge,
+      preferences?.weeklyBudget
+    );
     
     // 모든 메인과 반찬을 합쳐서 계산
     const allRecipes: Recipe[] = [];
@@ -45,9 +53,6 @@ const PlanPage: React.FC = () => {
     plannedRecipes.dailyPlans.forEach(dp => {
       if (dp.dinner.mainRecipe) allRecipes.push(dp.dinner.mainRecipe);
     });
-    
-    // 1. Estimated Savings: (Meal Count * 15,000) - (Meal Count * 5,000) = Count * 10,000
-    const savings = allRecipes.length * 10000;
 
     // 2. Daily Avg Calories: Total Calories / 7
     const totalCalories = allRecipes.reduce((sum, r) => sum + r.calories, 0);
@@ -66,8 +71,14 @@ const PlanPage: React.FC = () => {
         }
     }
 
-    return { savings, avgCalories, chainCount };
-  }, [plannedRecipes]);
+    return { 
+      savings: weeklyCost.savings, 
+      avgCalories, 
+      chainCount,
+      totalCost: weeklyCost.totalCost,
+      budgetStatus: weeklyCost.budgetStatus.budget > 0 ? weeklyCost.budgetStatus : null
+    };
+  }, [plannedRecipes, fridge, preferences]);
 
   const handleRecipeClick = (
     dailyPlan: DailyPlan, 
@@ -314,20 +325,43 @@ const PlanPage: React.FC = () => {
         <h1 className="text-2xl font-bold text-gray-900">이번 주 식단표</h1>
       </div>
 
-      {/* Real Data Dashboard (3 Cards) */}
-      <div className="grid grid-cols-3 gap-3 mb-8">
+      {/* Real Data Dashboard (4 Cards) */}
+      <div className="grid grid-cols-2 gap-3 mb-8">
         {/* Card 1: Savings */}
         <div className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center">
             <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center mb-2">
                 <TrendingUp size={16} className="text-orange-600" />
             </div>
-            <span className="text-[10px] text-gray-400 font-medium">예상 절약</span>
+            <span className="text-[10px] text-gray-400 font-medium">주간 절약액</span>
             <span className="text-sm font-bold text-gray-900">
                 {dashboardStats.savings.toLocaleString()}원
             </span>
+            <span className="text-[9px] text-gray-500 mt-1">외식 대비</span>
         </div>
 
-        {/* Card 2: Calories */}
+        {/* Card 2: Total Cost */}
+        <div className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center">
+            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center mb-2">
+                <ShoppingCart size={16} className="text-blue-600" />
+            </div>
+            <span className="text-[10px] text-gray-400 font-medium">주간 식비</span>
+            <span className="text-sm font-bold text-gray-900">
+                {dashboardStats.totalCost.toLocaleString()}원
+            </span>
+            {dashboardStats.budgetStatus && (
+              <span className={`text-[9px] mt-1 ${
+                dashboardStats.budgetStatus.percentage > 90 
+                  ? 'text-red-500' 
+                  : dashboardStats.budgetStatus.percentage > 70 
+                  ? 'text-yellow-500' 
+                  : 'text-green-500'
+              }`}>
+                예산 {Math.round(dashboardStats.budgetStatus.percentage)}% 사용
+              </span>
+            )}
+        </div>
+
+        {/* Card 3: Calories */}
         <div className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center">
              <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center mb-2">
                 <Flame size={16} className="text-red-600" />
@@ -338,7 +372,7 @@ const PlanPage: React.FC = () => {
             </span>
         </div>
 
-        {/* Card 3: Chain Count */}
+        {/* Card 4: Chain Count */}
         <div className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center">
              <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center mb-2">
                 <Leaf size={16} className="text-green-600" />
@@ -349,6 +383,40 @@ const PlanPage: React.FC = () => {
             </span>
         </div>
       </div>
+
+      {/* 예산 진행률 바 (예산이 설정된 경우) */}
+      {dashboardStats.budgetStatus && (
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 mb-6">
+          <div className="flex justify-between items-center mb-2">
+            <span className="text-sm font-bold text-gray-700">주간 예산 진행률</span>
+            <span className="text-xs text-gray-500">
+              {dashboardStats.budgetStatus.used.toLocaleString()}원 / {dashboardStats.budgetStatus.budget.toLocaleString()}원
+            </span>
+          </div>
+          <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+            <div 
+              className={`h-full transition-all duration-300 ${
+                dashboardStats.budgetStatus.percentage > 90 
+                  ? 'bg-red-500' 
+                  : dashboardStats.budgetStatus.percentage > 70 
+                  ? 'bg-yellow-500' 
+                  : 'bg-green-500'
+              }`}
+              style={{ width: `${Math.min(100, dashboardStats.budgetStatus.percentage)}%` }}
+            />
+          </div>
+          {dashboardStats.budgetStatus.remaining > 0 && (
+            <p className="text-xs text-gray-500 mt-2">
+              예산 내에서 <span className="font-bold text-green-600">{dashboardStats.budgetStatus.remaining.toLocaleString()}원</span> 여유
+            </p>
+          )}
+          {dashboardStats.budgetStatus.remaining <= 0 && (
+            <p className="text-xs text-red-500 mt-2 font-bold">
+              예산 초과! {Math.abs(dashboardStats.budgetStatus.remaining).toLocaleString()}원
+            </p>
+          )}
+        </div>
+      )}
 
       {/* 주간 반찬존 (상단 고정) */}
       {plannedRecipes && plannedRecipes.stapleSideDishes.length > 0 && (

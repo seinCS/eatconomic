@@ -193,6 +193,90 @@ export const MASTER_INGREDIENTS = [
 ] as const;
 
 // ============================================
+// 재료별 가격 정보 (대형마트 평균 가격 기준)
+// ============================================
+
+export interface IngredientPrice {
+  name: string;
+  basePrice: number;        // 기본 가격 (원)
+  unit: string;             // 단위 (g, ml, 개 등)
+  averagePrice: number;     // 평균 가격
+  minPrice: number;         // 최저가
+  maxPrice: number;         // 최고가
+  typicalAmount?: number;   // 일반적인 사용량 (단위 기준)
+}
+
+export const INGREDIENT_PRICES: IngredientPrice[] = [
+  // 채소류 (100g 기준)
+  { name: "양파", basePrice: 1500, unit: "개", averagePrice: 1500, minPrice: 1000, maxPrice: 2000, typicalAmount: 1 },
+  { name: "당근", basePrice: 2000, unit: "개", averagePrice: 2000, minPrice: 1500, maxPrice: 2500, typicalAmount: 1 },
+  { name: "파", basePrice: 2000, unit: "단", averagePrice: 2000, minPrice: 1500, maxPrice: 2500, typicalAmount: 1 },
+  { name: "마늘", basePrice: 3000, unit: "개", averagePrice: 3000, minPrice: 2500, maxPrice: 3500, typicalAmount: 1 },
+  { name: "버섯", basePrice: 2500, unit: "팩", averagePrice: 2500, minPrice: 2000, maxPrice: 3000, typicalAmount: 1 },
+  { name: "애호박", basePrice: 2000, unit: "개", averagePrice: 2000, minPrice: 1500, maxPrice: 2500, typicalAmount: 1 },
+  { name: "상추", basePrice: 2000, unit: "팩", averagePrice: 2000, minPrice: 1500, maxPrice: 2500, typicalAmount: 1 },
+  { name: "무", basePrice: 2000, unit: "개", averagePrice: 2000, minPrice: 1500, maxPrice: 2500, typicalAmount: 1 },
+  { name: "콩나물", basePrice: 1500, unit: "팩", averagePrice: 1500, minPrice: 1000, maxPrice: 2000, typicalAmount: 1 },
+  { name: "피망", basePrice: 2500, unit: "개", averagePrice: 2500, minPrice: 2000, maxPrice: 3000, typicalAmount: 1 },
+  { name: "오이", basePrice: 2000, unit: "개", averagePrice: 2000, minPrice: 1500, maxPrice: 2500, typicalAmount: 1 },
+  
+  // 정육/계란
+  { name: "계란", basePrice: 8000, unit: "30개", averagePrice: 8000, minPrice: 6000, maxPrice: 10000, typicalAmount: 2 },
+  { name: "돼지고기", basePrice: 12000, unit: "100g", averagePrice: 12000, minPrice: 10000, maxPrice: 15000, typicalAmount: 200 },
+  { name: "소고기", basePrice: 20000, unit: "100g", averagePrice: 20000, minPrice: 15000, maxPrice: 25000, typicalAmount: 200 },
+  { name: "닭고기", basePrice: 8000, unit: "100g", averagePrice: 8000, minPrice: 6000, maxPrice: 10000, typicalAmount: 200 },
+  { name: "베이컨", basePrice: 5000, unit: "팩", averagePrice: 5000, minPrice: 4000, maxPrice: 6000, typicalAmount: 1 },
+  
+  // 수산물
+  { name: "오징어", basePrice: 8000, unit: "마리", averagePrice: 8000, minPrice: 6000, maxPrice: 10000, typicalAmount: 1 },
+  { name: "새우", basePrice: 10000, unit: "100g", averagePrice: 10000, minPrice: 8000, maxPrice: 12000, typicalAmount: 200 },
+  { name: "어묵", basePrice: 3000, unit: "팩", averagePrice: 3000, minPrice: 2500, maxPrice: 3500, typicalAmount: 1 },
+  { name: "멸치", basePrice: 5000, unit: "팩", averagePrice: 5000, minPrice: 4000, maxPrice: 6000, typicalAmount: 1 },
+  { name: "참치캔", basePrice: 3000, unit: "캔", averagePrice: 3000, minPrice: 2500, maxPrice: 3500, typicalAmount: 1 },
+  
+  // 유제품/곡류
+  { name: "밥", basePrice: 0, unit: "공기", averagePrice: 0, minPrice: 0, maxPrice: 0, typicalAmount: 1 }, // 집에서 지음
+  { name: "우유", basePrice: 3000, unit: "1L", averagePrice: 3000, minPrice: 2500, maxPrice: 3500, typicalAmount: 1 },
+  { name: "두부", basePrice: 2000, unit: "모", averagePrice: 2000, minPrice: 1500, maxPrice: 2500, typicalAmount: 1 },
+  { name: "치즈", basePrice: 5000, unit: "팩", averagePrice: 5000, minPrice: 4000, maxPrice: 6000, typicalAmount: 1 },
+  { name: "라면", basePrice: 1500, unit: "봉지", averagePrice: 1500, minPrice: 1000, maxPrice: 2000, typicalAmount: 1 },
+  { name: "소면", basePrice: 2000, unit: "봉지", averagePrice: 2000, minPrice: 1500, maxPrice: 2500, typicalAmount: 1 },
+  { name: "파스타면", basePrice: 3000, unit: "봉지", averagePrice: 3000, minPrice: 2500, maxPrice: 3500, typicalAmount: 1 },
+  { name: "식빵", basePrice: 3000, unit: "봉지", averagePrice: 3000, minPrice: 2500, maxPrice: 3500, typicalAmount: 1 },
+  
+  // 가공식품
+  { name: "김치", basePrice: 8000, unit: "포기", averagePrice: 8000, minPrice: 6000, maxPrice: 10000, typicalAmount: 1 },
+  { name: "스팸", basePrice: 5000, unit: "캔", averagePrice: 5000, minPrice: 4000, maxPrice: 6000, typicalAmount: 1 },
+  { name: "만두", basePrice: 5000, unit: "팩", averagePrice: 5000, minPrice: 4000, maxPrice: 6000, typicalAmount: 1 },
+  { name: "소세지", basePrice: 4000, unit: "팩", averagePrice: 4000, minPrice: 3000, maxPrice: 5000, typicalAmount: 1 },
+  { name: "김", basePrice: 3000, unit: "팩", averagePrice: 3000, minPrice: 2500, maxPrice: 3500, typicalAmount: 1 },
+  { name: "떡", basePrice: 3000, unit: "팩", averagePrice: 3000, minPrice: 2500, maxPrice: 3500, typicalAmount: 1 },
+  
+  // 양념류 (기본 양념은 0원 또는 저렴하게)
+  { name: "고추장", basePrice: 3000, unit: "병", averagePrice: 3000, minPrice: 2500, maxPrice: 3500, typicalAmount: 1 },
+  { name: "된장", basePrice: 4000, unit: "병", averagePrice: 4000, minPrice: 3000, maxPrice: 5000, typicalAmount: 1 },
+  { name: "간장", basePrice: 3000, unit: "병", averagePrice: 3000, minPrice: 2500, maxPrice: 3500, typicalAmount: 1 },
+  { name: "케첩", basePrice: 2000, unit: "병", averagePrice: 2000, minPrice: 1500, maxPrice: 2500, typicalAmount: 1 },
+  { name: "마요네즈", basePrice: 3000, unit: "병", averagePrice: 3000, minPrice: 2500, maxPrice: 3500, typicalAmount: 1 },
+  { name: "카레가루", basePrice: 3000, unit: "봉지", averagePrice: 3000, minPrice: 2500, maxPrice: 3500, typicalAmount: 1 },
+  { name: "두반장", basePrice: 4000, unit: "병", averagePrice: 4000, minPrice: 3000, maxPrice: 5000, typicalAmount: 1 },
+  { name: "굴소스", basePrice: 3000, unit: "병", averagePrice: 3000, minPrice: 2500, maxPrice: 3500, typicalAmount: 1 },
+  
+  // 기본 양념 (STAPLES) - 보유 가정하므로 비용 낮게
+  { name: "소금", basePrice: 0, unit: "봉지", averagePrice: 0, minPrice: 0, maxPrice: 0, typicalAmount: 1 },
+  { name: "설탕", basePrice: 0, unit: "봉지", averagePrice: 0, minPrice: 0, maxPrice: 0, typicalAmount: 1 },
+  { name: "물", basePrice: 0, unit: "L", averagePrice: 0, minPrice: 0, maxPrice: 0, typicalAmount: 1 },
+  { name: "고춧가루", basePrice: 0, unit: "봉지", averagePrice: 0, minPrice: 0, maxPrice: 0, typicalAmount: 1 },
+  { name: "후추", basePrice: 0, unit: "병", averagePrice: 0, minPrice: 0, maxPrice: 0, typicalAmount: 1 },
+  { name: "식용유", basePrice: 0, unit: "병", averagePrice: 0, minPrice: 0, maxPrice: 0, typicalAmount: 1 },
+  { name: "참기름", basePrice: 0, unit: "병", averagePrice: 0, minPrice: 0, maxPrice: 0, typicalAmount: 1 },
+  { name: "깨", basePrice: 0, unit: "봉지", averagePrice: 0, minPrice: 0, maxPrice: 0, typicalAmount: 1 },
+  { name: "식초", basePrice: 0, unit: "병", averagePrice: 0, minPrice: 0, maxPrice: 0, typicalAmount: 1 },
+  { name: "맛술", basePrice: 0, unit: "병", averagePrice: 0, minPrice: 0, maxPrice: 0, typicalAmount: 1 },
+  { name: "올리고당", basePrice: 0, unit: "병", averagePrice: 0, minPrice: 0, maxPrice: 0, typicalAmount: 1 },
+];
+
+// ============================================
 // 프로필 설정 옵션
 // ============================================
 
