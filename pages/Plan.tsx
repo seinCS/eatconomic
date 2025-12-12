@@ -3,10 +3,11 @@ import { useApp } from '../App';
 import { DAYS } from '../constants';
 import { getSharedIngredients, getAlternativeRecipes, getAllRecipes } from '../services/recipeService';
 import { calculateWeeklyPlanCost } from '../services/priceService';
-import { Clock, Link as LinkIcon, Info, Repeat, CheckCircle, TrendingUp, Flame, Leaf, Check, X, ShoppingCart } from 'lucide-react';
+import { Clock, Link as LinkIcon, Info, Repeat, CheckCircle, TrendingUp, Flame, Leaf, Check, X, ShoppingCart, Download, FileText, Crown } from 'lucide-react';
 import { Recipe, WeeklyPlan, DailyPlan } from '../types';
 import { useNavigate } from 'react-router-dom';
 import { motion, PanInfo } from 'framer-motion';
+import { generateWeeklyReport, downloadReportAsText, downloadReportAsJSON } from '../services/reportService';
 
 interface SlotData {
     dailyPlan: DailyPlan;
@@ -20,7 +21,7 @@ interface SlotData {
 }
 
 const PlanPage: React.FC = () => {
-  const { plannedRecipes, updatePlan, dislikedRecipes, fridge, preferences } = useApp();
+  const { plannedRecipes, updatePlan, dislikedRecipes, fridge, preferences, isPremium } = useApp();
   const navigate = useNavigate();
   const [selectedSlot, setSelectedSlot] = useState<SlotData | null>(null);
   
@@ -323,6 +324,21 @@ const PlanPage: React.FC = () => {
     <div className="p-6 pb-24 min-h-screen bg-gray-50">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-gray-900">이번 주 식단표</h1>
+        {isPremium && plannedRecipes && (
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                const report = generateWeeklyReport(plannedRecipes, fridge, preferences?.weeklyBudget);
+                downloadReportAsText(report);
+              }}
+              className="px-3 py-1.5 bg-orange-500 text-white rounded-lg text-xs font-bold flex items-center gap-1 hover:bg-orange-600"
+              title="텍스트 리포트 다운로드"
+            >
+              <FileText size={14} />
+              리포트
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Real Data Dashboard (4 Cards) */}
@@ -415,6 +431,27 @@ const PlanPage: React.FC = () => {
               예산 초과! {Math.abs(dashboardStats.budgetStatus.remaining).toLocaleString()}원
             </p>
           )}
+        </div>
+      )}
+
+      {/* 프리미엄 기능 안내 (무료 사용자용) */}
+      {!isPremium && (
+        <div className="bg-gradient-to-r from-orange-50 to-yellow-50 border border-orange-200 rounded-2xl p-4 mb-6">
+          <div className="flex items-start gap-3">
+            <Crown size={20} className="text-orange-500 mt-0.5" />
+            <div className="flex-1">
+              <h3 className="font-bold text-gray-900 text-sm mb-1">프리미엄 기능</h3>
+              <p className="text-xs text-gray-600 mb-2">
+                상세 식비 리포트, 멀티 플랫폼 가격 비교 등 더 많은 기능을 이용하세요!
+              </p>
+              <button
+                onClick={() => navigate('/profile')}
+                className="text-xs text-orange-600 font-bold hover:text-orange-700"
+              >
+                업그레이드하기 →
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
