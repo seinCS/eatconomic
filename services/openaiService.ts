@@ -2,6 +2,7 @@ import OpenAI from 'openai';
 import { z } from 'zod';
 import { Recipe, UserPreferences, MealSet, WeeklyPlan, DailyPlan } from '../types';
 import { SEED_RECIPES, STAPLES } from '../constants';
+import { calculateRecipeCost } from './priceService';
 
 /// <reference types="vite/client" />
 
@@ -95,11 +96,14 @@ export const generateWeeklyPlanWithLLM = async (
   console.log('[OpenAI] 메인 후보 레시피 수:', mainCandidates.length);
   console.log('[OpenAI] 반찬 후보 레시피 수:', sideCandidates.length);
 
-  // 2. 레시피 데이터베이스 요약 (메인/반찬 분리)
+  // 2. 레시피 데이터베이스 요약 (메인/반찬 분리) + 비용 정보 추가
   const mainRecipeSummary = mainCandidates.map(r => {
     const nonStapleIngredients = r.ingredients.filter(ing => !(STAPLES as readonly string[]).includes(ing));
     const matchCount = nonStapleIngredients.filter(ing => fridgeItems.includes(ing)).length;
     const matchRatio = nonStapleIngredients.length > 0 ? (matchCount / nonStapleIngredients.length) * 100 : 0;
+    
+    // 비용 계산
+    const costInfo = calculateRecipeCost(r, fridgeItems);
     
     // dishType 추정
     const mainDishTags = ['#고기', '#메인', '#한그릇', '#면', '#국물', '#분식', '#빵', '#덮밥'];
@@ -130,10 +134,18 @@ export const generateWeeklyPlanWithLLM = async (
       matchRatio: Math.round(matchRatio),
       isLiked: likedIds.includes(r.id),
       tags: r.tags, // 태그 정보 추가 (국물/반찬 구분용)
+      cost: Math.round(costInfo.totalCost), // 총 비용 (2인분 기준)
+      costPerServing: Math.round(costInfo.costPerServing), // 1인분 비용
     };
   }).sort((a, b) => {
     if (a.isLiked && !b.isLiked) return -1;
     if (!a.isLiked && b.isLiked) return 1;
+    // 예산이 있으면 비용 효율성도 고려
+    if (preferences?.weeklyBudget) {
+      const budgetAwareScoreA = a.matchRatio - (a.cost / preferences.weeklyBudget * 100);
+      const budgetAwareScoreB = b.matchRatio - (b.cost / preferences.weeklyBudget * 100);
+      return budgetAwareScoreB - budgetAwareScoreA;
+    }
     return b.matchRatio - a.matchRatio;
   });
 
@@ -141,6 +153,9 @@ export const generateWeeklyPlanWithLLM = async (
     const nonStapleIngredients = r.ingredients.filter(ing => !(STAPLES as readonly string[]).includes(ing));
     const matchCount = nonStapleIngredients.filter(ing => fridgeItems.includes(ing)).length;
     const matchRatio = nonStapleIngredients.length > 0 ? (matchCount / nonStapleIngredients.length) * 100 : 0;
+    
+    // 비용 계산
+    const costInfo = calculateRecipeCost(r, fridgeItems);
     
     return {
       id: r.id,
@@ -150,10 +165,18 @@ export const generateWeeklyPlanWithLLM = async (
       matchRatio: Math.round(matchRatio),
       isLiked: likedIds.includes(r.id),
       tags: r.tags,
+      cost: Math.round(costInfo.totalCost), // 총 비용
+      costPerServing: Math.round(costInfo.costPerServing), // 1인분 비용
     };
   }).sort((a, b) => {
     if (a.isLiked && !b.isLiked) return -1;
     if (!a.isLiked && b.isLiked) return 1;
+    // 예산이 있으면 비용 효율성도 고려
+    if (preferences?.weeklyBudget) {
+      const budgetAwareScoreA = a.matchRatio - (a.cost / preferences.weeklyBudget * 100);
+      const budgetAwareScoreB = b.matchRatio - (b.cost / preferences.weeklyBudget * 100);
+      return budgetAwareScoreB - budgetAwareScoreA;
+    }
     return b.matchRatio - a.matchRatio;
   });
 
@@ -169,16 +192,16 @@ Objective:
 4. [Harmony]: 메인 요리가 '국물/찌개' (#국물 태그)라면 밑반찬은 눅눅해지지 않는 '볶음/무침/조림'류로 구성한다. 국+국 조합은 절대 금지다.
 5. [첫날 점심]: 첫날(월요일) 점심은 간편식 레시피를 추천한다 (#초간단, #간단, #한그릇 태그).
 6. 알러지 제외: ${allergenList.length > 0 ? allergenList.join(', ') : '없음'}
-7. 고려사항: 재료매칭률, 좋아요 레시피 우선 선택
+7. 고려사항: 재료매칭률, 좋아요 레시피 우선 선택${preferences?.weeklyBudget ? `, 주간 예산 ${preferences.weeklyBudget.toLocaleString()}원 내에서 최적화` : ''}
 
 메인 요리 후보 (저녁 메뉴용, dishType=main):
 ${mainRecipeSummary.map(r => 
-  `${r.id}:${r.name}(${r.mealType},${r.calories}kcal,매칭${r.matchRatio}%${r.isLiked ? ',좋아요' : ''},태그:${r.tags?.join('/') || ''})`
+  `${r.id}:${r.name}(${r.mealType},${r.calories}kcal,매칭${r.matchRatio}%,비용${r.cost}원${r.isLiked ? ',좋아요' : ''},태그:${r.tags?.join('/') || ''})`
 ).join(' ')}
 
 반찬 후보 (주간 고정 반찬용, dishType=side):
 ${sideRecipeSummary.map(r => 
-  `${r.id}:${r.name}(${r.calories}kcal,매칭${r.matchRatio}%${r.isLiked ? ',좋아요' : ''},태그:${r.tags?.join('/') || ''})`
+  `${r.id}:${r.name}(${r.calories}kcal,매칭${r.matchRatio}%,비용${r.cost}원${r.isLiked ? ',좋아요' : ''},태그:${r.tags?.join('/') || ''})`
 ).join(' ')}
 
 냉장고: ${fridgeItems.join(',')}
@@ -203,7 +226,8 @@ ${sideRecipeSummary.map(r =>
 - 메인이 #국물 태그를 가지면, 반찬은 #국물 태그가 없는 것만 추천하세요.
 - #면, #초간단 태그를 가진 메뉴는 isLeftoverSuitable=false로 설정하고, 다음날 점심이 필요한 경우 lunchRecipeId에 간편식 레시피 ID를 제공하세요.
 - 다른 날(day 1-6)은 일반적으로 lunchRecipeId를 null로 설정하고, 전날 저녁 leftovers를 사용합니다.
-- **메인 요리 중복 방지**: 일주일(7일) 동안 저녁 메인 요리(mainRecipeId)는 되도록 겹치지 않도록 선택하세요. 각 날짜마다 다른 메인 요리를 선택하는 것이 이상적입니다.`;
+- **메인 요리 중복 방지**: 일주일(7일) 동안 저녁 메인 요리(mainRecipeId)는 되도록 겹치지 않도록 선택하세요. 각 날짜마다 다른 메인 요리를 선택하는 것이 이상적입니다.${preferences?.weeklyBudget ? `
+- **예산 최적화**: 주간 예산 ${preferences.weeklyBudget.toLocaleString()}원을 초과하지 않도록 주의하세요. 비용이 낮은 레시피를 우선 선택하여 예산 내에서 최대한 만족스러운 식단을 구성하세요.` : ''}`;
 
   try {
     console.log('[OpenAI] API 호출 시작...');

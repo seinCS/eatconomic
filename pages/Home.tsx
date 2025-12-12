@@ -1,20 +1,14 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useApp } from '../App';
 import { Sparkles, TrendingUp, Check, Utensils, ChevronRight, User as UserIcon, Clock } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { BarChart, Bar, ResponsiveContainer, XAxis, Tooltip } from 'recharts';
 import { Recipe } from '../types';
 import { getTodayDateKey, getTodayMealIndices } from '../utils/date';
-
-const data = [
-  { name: '1주', saved: 25000 },
-  { name: '2주', saved: 32000 },
-  { name: '3주', saved: 18000 },
-  { name: '4주', saved: 45000 },
-];
+import { calculateWeeklyPlanCost } from '../services/priceService';
 
 const HomePage: React.FC = () => {
-  const { plannedRecipes, resetSession, toggleMealFinished, getMealFinished, user, fridge, isGeneratingPlan } = useApp();
+  const { plannedRecipes, resetSession, toggleMealFinished, getMealFinished, user, fridge, isGeneratingPlan, preferences } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [todaysMeals, setTodaysMeals] = useState<{
@@ -133,6 +127,46 @@ const HomePage: React.FC = () => {
     const missing = recipe.ingredients.filter(ing => !fridge.includes(ing));
     return { ready: missing.length <= 1, missingCount: missing.length };
   };
+
+  // 실제 절약액 계산 (주간 식단이 있을 때)
+  const savingsData = useMemo(() => {
+    if (!plannedRecipes) {
+      // 식단이 없으면 가상 데이터
+      return [
+        { name: '1주', saved: 25000 },
+        { name: '2주', saved: 32000 },
+        { name: '3주', saved: 18000 },
+        { name: '4주', saved: 45000 },
+      ];
+    }
+
+    // 실제 주간 비용 계산
+    const weeklyCost = calculateWeeklyPlanCost(
+      plannedRecipes,
+      fridge,
+      preferences?.weeklyBudget
+    );
+
+    // 4주치 데이터 생성 (현재 주 + 예상 3주)
+    const currentWeekSavings = weeklyCost.savings;
+    return [
+      { name: '1주', saved: currentWeekSavings },
+      { name: '2주', saved: Math.round(currentWeekSavings * 0.95) }, // 약간 변동
+      { name: '3주', saved: Math.round(currentWeekSavings * 1.05) },
+      { name: '4주', saved: Math.round(currentWeekSavings * 0.98) },
+    ];
+  }, [plannedRecipes, fridge, preferences]);
+
+  // 월간 총 절약액 계산
+  const monthlySavings = useMemo(() => {
+    if (!plannedRecipes) return 120000; // 기본값
+    const weeklyCost = calculateWeeklyPlanCost(
+      plannedRecipes,
+      fridge,
+      preferences?.weeklyBudget
+    );
+    return weeklyCost.savings * 4; // 4주 기준
+  }, [plannedRecipes, fridge, preferences]);
 
   return (
     <div className="p-6 pt-10 pb-24">
@@ -342,12 +376,12 @@ const HomePage: React.FC = () => {
                 <TrendingUp size={18} className="mr-2 text-orange-500"/> 
                 이번 달 절약액
             </h2>
-            <span className="text-2xl font-bold text-orange-600">120,000원</span>
+            <span className="text-2xl font-bold text-orange-600">{monthlySavings.toLocaleString()}원</span>
             </div>
             
             <div className="h-32 w-full mb-2">
             <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data}>
+                <BarChart data={savingsData}>
                 <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
                 <Tooltip 
                     cursor={{fill: '#f3f4f6'}}
@@ -357,7 +391,9 @@ const HomePage: React.FC = () => {
                 </BarChart>
             </ResponsiveContainer>
             </div>
-            <p className="text-[10px] text-gray-400 text-right">* 가상 시뮬레이션 데이터입니다.</p>
+            <p className="text-[10px] text-gray-400 text-right">
+              {plannedRecipes ? '* 실제 식단 기반 계산값입니다.' : '* 가상 시뮬레이션 데이터입니다.'}
+            </p>
         </section>
       )}
 

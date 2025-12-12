@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../App';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, Trash2, User as UserIcon, ChevronLeft, Save, Plus } from 'lucide-react';
+import { LogOut, Trash2, User as UserIcon, ChevronLeft, Save, Plus, DollarSign, TrendingUp, Crown, Check } from 'lucide-react';
 import { UserPreferences } from '../types';
 import { COMMON_ALLERGENS, COMMON_DISLIKED_FOODS } from '../constants';
 
 const ProfilePage: React.FC = () => {
-  const { user, preferences, updatePreferences, logout, deleteAccount } = useApp();
+  const { user, preferences, updatePreferences, logout, deleteAccount, isPremium } = useApp();
   const navigate = useNavigate();
 
   // Local state for editing form
@@ -16,6 +16,8 @@ const ProfilePage: React.FC = () => {
   const [dislikedFoods, setDislikedFoods] = useState<string[]>([]);
   const [spicinessLevel, setSpicinessLevel] = useState<number>(1);
   const [cookingSkill, setCookingSkill] = useState<string>('Beginner');
+  const [weeklyBudget, setWeeklyBudget] = useState<number | undefined>(undefined);
+  const [monthlyBudget, setMonthlyBudget] = useState<number | undefined>(undefined);
 
   // Load initial values
   useEffect(() => {
@@ -24,6 +26,8 @@ const ProfilePage: React.FC = () => {
         setDislikedFoods(preferences.dislikedFoods || []);
         setSpicinessLevel(preferences.spicinessLevel || 1);
         setCookingSkill(preferences.cookingSkill || 'Beginner');
+        setWeeklyBudget(preferences.weeklyBudget);
+        setMonthlyBudget(preferences.monthlyBudget);
     }
   }, [preferences]);
 
@@ -32,7 +36,9 @@ const ProfilePage: React.FC = () => {
           allergies,
           dislikedFoods,
           spicinessLevel,
-          cookingSkill
+          cookingSkill,
+          weeklyBudget,
+          monthlyBudget
       };
       await updatePreferences(newPrefs);
       alert("설정이 저장되었습니다.");
@@ -227,7 +233,7 @@ const ProfilePage: React.FC = () => {
             </div>
 
             {/* Cooking Skill */}
-            <div className="mb-2">
+            <div className="mb-6">
                 <label className="block text-xs font-bold text-gray-500 mb-2">요리 실력</label>
                 <select 
                     value={cookingSkill}
@@ -238,6 +244,139 @@ const ProfilePage: React.FC = () => {
                     <option value="Intermediate">중수 (레시피 보고 가능)</option>
                     <option value="Advanced">고수 (자유로운 요리)</option>
                 </select>
+            </div>
+        </div>
+
+        {/* Premium Plan Status */}
+        <div className={`rounded-2xl shadow-sm border p-6 mb-6 ${
+          isPremium 
+            ? 'bg-gradient-to-br from-orange-50 to-yellow-50 border-orange-200' 
+            : 'bg-white border-gray-100'
+        }`}>
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Crown size={20} className={isPremium ? 'text-orange-500' : 'text-gray-400'} />
+              <h3 className="font-bold text-gray-900 text-sm">
+                {isPremium ? '프리미엄 플랜' : '무료 플랜'}
+              </h3>
+            </div>
+            {isPremium && (
+              <span className="text-xs bg-orange-500 text-white px-2 py-1 rounded-full font-bold">
+                활성화
+              </span>
+            )}
+          </div>
+          
+          {isPremium ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs text-gray-600">
+                <Check size={14} className="text-green-500" />
+                <span>멀티 플랫폼 최저가 비교</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-gray-600">
+                <Check size={14} className="text-green-500" />
+                <span>상세 식비 리포트</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-gray-600">
+                <Check size={14} className="text-green-500" />
+                <span>맞춤 절약 팁</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-gray-600">
+                <Check size={14} className="text-green-500" />
+                <span>광고 제거</span>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <p className="text-xs text-gray-500 mb-3">
+                프리미엄 플랜으로 업그레이드하면 더 많은 절약 기능을 이용할 수 있어요!
+              </p>
+              <button
+                onClick={() => {
+                  // TODO: 프리미엄 결제 페이지로 이동
+                  alert('프리미엄 플랜은 준비 중입니다!');
+                }}
+                className="w-full bg-orange-500 text-white py-2 rounded-lg font-bold text-sm flex items-center justify-center gap-2"
+              >
+                <Crown size={16} />
+                프리미엄으로 업그레이드
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Budget Settings */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6">
+            <h3 className="font-bold text-gray-900 mb-4 text-sm flex items-center">
+                <DollarSign size={16} className="mr-2 text-orange-500" />
+                식비 예산 설정
+            </h3>
+            <p className="text-xs text-gray-500 mb-4">
+                예산을 설정하면 더 효율적인 식단을 추천해드려요!
+            </p>
+            
+            {/* Weekly Budget */}
+            <div className="mb-4">
+                <label className="block text-xs font-bold text-gray-500 mb-2">주간 식비 예산 (원)</label>
+                <div className="flex items-center gap-2">
+                    <input 
+                        type="number" 
+                        value={weeklyBudget || ''}
+                        onChange={(e) => setWeeklyBudget(e.target.value ? parseInt(e.target.value) : undefined)}
+                        placeholder="예: 50000"
+                        min="0"
+                        className="flex-1 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm"
+                    />
+                    <button
+                        onClick={() => setWeeklyBudget(50000)}
+                        className="px-3 py-2 bg-gray-100 text-gray-600 rounded-lg text-xs font-bold hover:bg-gray-200"
+                    >
+                        5만원
+                    </button>
+                    <button
+                        onClick={() => setWeeklyBudget(70000)}
+                        className="px-3 py-2 bg-gray-100 text-gray-600 rounded-lg text-xs font-bold hover:bg-gray-200"
+                    >
+                        7만원
+                    </button>
+                </div>
+                {weeklyBudget && (
+                    <p className="text-xs text-gray-400 mt-1">
+                        일일 평균: {(weeklyBudget / 7).toLocaleString()}원
+                    </p>
+                )}
+            </div>
+
+            {/* Monthly Budget */}
+            <div className="mb-2">
+                <label className="block text-xs font-bold text-gray-500 mb-2">월간 식비 예산 (원)</label>
+                <div className="flex items-center gap-2">
+                    <input 
+                        type="number" 
+                        value={monthlyBudget || ''}
+                        onChange={(e) => setMonthlyBudget(e.target.value ? parseInt(e.target.value) : undefined)}
+                        placeholder="예: 200000"
+                        min="0"
+                        className="flex-1 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm"
+                    />
+                    <button
+                        onClick={() => setMonthlyBudget(200000)}
+                        className="px-3 py-2 bg-gray-100 text-gray-600 rounded-lg text-xs font-bold hover:bg-gray-200"
+                    >
+                        20만원
+                    </button>
+                    <button
+                        onClick={() => setMonthlyBudget(300000)}
+                        className="px-3 py-2 bg-gray-100 text-gray-600 rounded-lg text-xs font-bold hover:bg-gray-200"
+                    >
+                        30만원
+                    </button>
+                </div>
+                {monthlyBudget && weeklyBudget && (
+                    <p className="text-xs text-gray-400 mt-1">
+                        주간 예산과 일치: {Math.abs(monthlyBudget / 4 - weeklyBudget).toLocaleString()}원 차이
+                    </p>
+                )}
             </div>
         </div>
 
